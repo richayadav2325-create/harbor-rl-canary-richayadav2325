@@ -54,3 +54,15 @@ The assessment originally specified Gemini 2.5 Flash. It was unavailable to this
 ### Loom Demonstration
 
 Add the public Loom recording link here before submission.
+
+## Ablation Results
+
+The task instruction was modified by adding an explicit example
+for comparing timezone-aware timestamps in UTC.
+
+The ablation experiment was run using:
+- Agent: terminus-2
+- Model: gemini-3.5-flash-lite
+- Job: 2026-12-14__15-18-34
+
+See the corresponding result.json and trajectory files in jobs_summary.
