@@ -1,0 +1,4 @@
+PASS: CLI argument and basic processing (+0.25)
+PASS: Status filtering (+0.25)
+PASS: Latest transaction by actual UTC instant (+0.5)
+Final dense reward: 1.00

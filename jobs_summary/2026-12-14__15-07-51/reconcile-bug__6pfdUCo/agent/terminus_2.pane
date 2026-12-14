@@ -1,0 +1,122 @@
+[?2004hroot@24faa5c0a2ca:/app# asciinema rec --stdin /logs/agent/recording.cast
+[?2004l[0;32masciinema: recording asciicast to /logs/agent/recording.cast[0m
+[0;32masciinema: press <ctrl-d> or type "exit" when you're done[0m
+[?2004hroot@24faa5c0a2ca:/app# clear
+[?2004l[H[J[3J[?2004hroot@24faa5c0a2ca:/app# ls -la
+[?2004ltotal 12
+drwxr-xr-x 1 root root 4096 Dec 14 14:41 .
+drwxr-xr-x 1 root root 4096 Dec 14 15:09 ..
+-rw-r--r-- 1 root root  964 Dec 14 14:39 reconcile.py
+[?2004hroot@24faa5c0a2ca:/app# cat /app/reconcile.py
+[?2004limport csv
+import json
+import sys
+from decimal import Decimal
+
+def main():
+    if len(sys.argv) != 3:
+        print("Usage: python reconcile.py input.csv")
+        return 1
+
+    latest = {}
+    with open(sys.argv[1], newline="") as f:
+        for row in csv.DictReader(f):
+            tx = row["tx_id"].strip()
+            if not tx:
+                continue
+            if tx not in latest or row["timestamp"] > latest[tx]["timestamp"]:
+                latest[tx] = row
+
+    total = Decimal("0")
+    valid = 0
+    failed = 0
+
+    for row in latest.values():
+        status = row["status"].upper()
+        if status in ("VALID", "PENDING"):
+            total += Decimal(row["amount"])
+            valid += 1
+        elif status == "FAILED":
+            failed += 1
+
+    print(json.dumps({
+        "total_valid_amount": float(total),
+        "valid_count": valid,
+        "failed_count": failed
+    }))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
+[?2004hroot@24faa5c0a2ca:/app# python3 --version
+[?2004lPython 3.12.16
+[?2004hroot@24faa5c0a2ca:/app# python3 -c "import datetime; print(datetime.datetime.fromisoformat('2023-01-01T00:00:00Z'))"
+[?2004l2023-01-01 00:00:00+00:00
+[?2004hroot@24faa5c0a2ca:/app# python3 -c "import datetime; print(datetime.datetime.fromisoformat('2023-01-01T01:00:00+01:00') == datetime.datetime.fromisoformat('2023-01-01T00:00:00Z'))"
+[?2004lTrue
+[?2004hroot@24faa5c0a2ca:/app# git status
+[?2004lbash: git: command not found
+[?2004hroot@24faa5c0a2ca:/app# git log
+[?2004lbash: git: command not found
+[?2004hroot@24faa5c0a2ca:/app# cat << 'EOF' > /app/reconcile.py
+[?2004l[?2004h> import csv
+[?2004l[?2004h> import datetime
+[?2004l[?2004h> import json
+[?2004l[?2004h> import sys
+[?2004l[?2004h> from decimal import Decimal
+[?2004l[?2004h> 
+[?2004l[?2004h> def main():
+[?2004l[?2004h>     if len(sys.argv) != 2:
+[?2004l[?2004h>         print("Usage: python reconcile.py input.csv", file=sys.stderr)
+[?2004l[?2004h>         return 1
+[?2004l[?2004h> 
+[?2004l[?2004h>     latest = {}
+[?2004l[?2004h>     with open(sys.argv[1], newline="") as f:
+[?2004l[?2004h>         reader = csv.DictReader(f)
+[?2004l[?2004h>         for row in reader:
+[?2004l[?2004h>             tx = row.get("tx_id", "").strip()
+[?2004l[?2004h>             if not tx:
+[?2004l[?2004h>                 continue
+[?2004l[?2004h>             timestamp_str = row.get("timestamp", "")
+[?2004l[?2004h>             dt = datetime.datetime.fromisoformat(timestamp_str)
+[?2004l[?2004h>             
+[?2004l[?2004h>             if tx not in latest:
+[?2004l[?2004h>                 latest[tx] = (dt, row)
+[?2004l[?2004h>             else:
+[?2004l[?2004h>                 prev_dt, prev_row = latest[tx]
+[?2004l[?2004h>                 if dt >= prev_dt:
+[?2004l[?2004h>                     latest[tx] = (dt, row)
+[?2004l[?2004h> 
+[?2004l[?2004h>     total = Decimal("0")
+[?2004l[?2004h>     valid = 0
+[?2004l[?2004h>     failed = 0
+[?2004l[?2004h> 
+[?2004l[?2004h>     for dt, row in latest.values():
+[?2004l[?2004h>         status = row.get("status", "").strip().upper()
+[?2004l[?2004h>         if status == "VALID":
+[?2004l[?2004h>             amount = Decimal(row.get("amount", "0"))
+[?2004l[?2004h>             total += amount
+[?2004l[?2004h>             valid += 1
+[?2004l[?2004h>         elif status == "FAILED":
+[?2004l[?2004h>             failed += 1
+[?2004l[?2004h> 
+[?2004l[?2004h>     print(json.dumps({
+[?2004l[?2004h>         "total_valid_amount": float(total),
+[?2004l[?2004h>         "valid_count": valid,
+[?2004l[?2004h>         "failed_count": failed
+[?2004l[?2004h>     }))
+[?2004l[?2004h>     return 0
+[?2004l[?2004h> 
+[?2004l[?2004h> if __name__ == "__main__":
+[?2004l[?2004h>     sys.exit(main())
+[?2004l[?2004h> EOF
+[?2004l[?2004hroot@24faa5c0a2ca:/app# cat << 'EOF' > /app/test.csv
+[?2004l[?2004h> tx_id,timestamp,amount,status
+[?2004l[?2004h> tx1,2023-01-01T00:00:00Z,10.50,VALID
+[?2004l[?2004h> tx2,2023-01-01T01:00:00+01:00,20.00,PENDING
+[?2004l[?2004h> tx1,2023-01-01T02:00:00Z,15.00,VALID
+[?2004l[?2004h> tx3,2023-01-01T00:00:00Z,5.00,FAILED
+[?2004l[?2004h> EOF
+[?2004l[?2004hroot@24faa5c0a2ca:/app# python3 /app/reconcile.py /app/test.csv
+[?2004l{"total_valid_amount": 15.0, "valid_count": 1, "failed_count": 1}
+[?2004hroot@24faa5c0a2ca:/app# 

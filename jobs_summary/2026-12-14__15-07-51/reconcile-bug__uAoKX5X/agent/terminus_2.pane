@@ -1,0 +1,211 @@
+[?2004hroot@b342e266537c:/app# asciinema rec --stdin /logs/agent/recording.cast
+[?2004l[0;32masciinema: recording asciicast to /logs/agent/recording.cast[0m
+[0;32masciinema: press <ctrl-d> or type "exit" when you're done[0m
+[?2004hroot@b342e266537c:/app# clear
+[?2004l[H[J[3J[?2004hroot@b342e266537c:/app# ls -la /app
+[?2004ltotal 12
+drwxr-xr-x 1 root root 4096 Dec 14 14:41 .
+drwxr-xr-x 1 root root 4096 Dec 14 15:11 ..
+-rw-r--r-- 1 root root  964 Dec 14 14:39 reconcile.py
+[?2004hroot@b342e266537c:/app# cat /app/reconcile.py
+[?2004limport csv
+import json
+import sys
+from decimal import Decimal
+
+def main():
+    if len(sys.argv) != 3:
+        print("Usage: python reconcile.py input.csv")
+        return 1
+
+    latest = {}
+    with open(sys.argv[1], newline="") as f:
+        for row in csv.DictReader(f):
+            tx = row["tx_id"].strip()
+            if not tx:
+                continue
+            if tx not in latest or row["timestamp"] > latest[tx]["timestamp"]:
+                latest[tx] = row
+
+    total = Decimal("0")
+    valid = 0
+    failed = 0
+
+    for row in latest.values():
+        status = row["status"].upper()
+        if status in ("VALID", "PENDING"):
+            total += Decimal(row["amount"])
+            valid += 1
+        elif status == "FAILED":
+            failed += 1
+
+    print(json.dumps({
+        "total_valid_amount": float(total),
+        "valid_count": valid,
+        "failed_count": failed
+    }))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
+[?2004hroot@b342e266537c:/app# cat << 'EOF' > /app/test_reconcile.py
+[?2004l[?2004h> import subprocess
+[?2004l[?2004h> import json
+[?2004l[?2004h> import tempfile
+[?2004l[?2004h> import os
+[?2004l[?2004h> 
+[?2004l[?2004h> def run_script(csv_content):
+[?2004l[?2004h>     with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.csv') as tf:
+[?2004l[?2004h>         tf.write(csv_content)
+[?2004l[?2004h>         tf_name = tf.name
+[?2004l[?2004h>     try:
+[?2004l[?2004h>         res = subprocess.run(['python3', '/app/reconcile.py', tf_name], capture_output=True, text=True)
+[?2004l[?2004h>         return res.returncode, res.stdout, res.stderr
+[?2004l[?2004h>     finally:
+[?2004l[?2004h>         os.unlink(tf_name)
+[?2004l[?2004h> 
+[?2004l[?2004h> print("Test script created")
+[?2004l[?2004h> EOF
+[?2004l[?2004hroot@b342e266537c:/app# python3 /app/test_reconcile.py
+[?2004lTest script created
+[?2004hroot@b342e266537c:/app# python3 -c "import sys, datetime; print(sys.version); print(datetime.datetime.fromisoformat('2023-01-01T00:00:00+00:00'))"
+[?2004l3.12.16 (main, Nov 24 2026, 05:00:06) [GCC 14.2.0]
+2023-01-01 00:00:00+00:00
+[?2004hroot@b342e266537c:/app# python3 -c "import datetime; print(datetime.datetime.fromisoformat('2023-01-01T00:00:00Z')); print(datetime.datetime.fromisoformat('2023-01-01T01:00:00+02:00'))"
+[?2004l2023-01-01 00:00:00+00:00
+2023-01-01 01:00:00+02:00
+[?2004hroot@b342e266537c:/app# python3 -c '
+[?2004l[?2004h> import subprocess, json, tempfile, os, unittest
+[?2004l[?2004h> 
+[?2004l[?2004h> class TestReconcile(unittest.TestCase):
+[?2004l[?2004h>     def run_csv(self, csv_content):
+[?2004l[?2004h>         with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".csv") as tf:
+[?2004l[?2004h>             tf.write(csv_content)
+[?2004l[?2004h>             tf_name = tf.name
+[?2004l[?2004h>         try:
+[?2004l[?2004h>             res = subprocess.run(["python3", "/app/reconcile.py", tf_name], capture_output=True, text=True)
+[?2004l[?2004h>             if res.returncode != 0:
+[?2004l[?2004h>                 return res.returncode, res.stdout, res.stderr
+[?2004l[?2004h>             return res.returncode, json.loads(res.stdout), res.stderr
+[?2004l[?2004h>         finally:
+[?2004l[?2004h>             os.unlink(tf_name)
+[?2004l[?2004h> 
+[?2004l[?2004h>     def test_basic(self):
+[?2004l[?2004h>         csv_data = "tx_id,timestamp,amount,status\ntx1,2023-01-01T12:00:00Z,100.50,VALID\ntx2,2023-01-01T12:00:00Z,50.00,FAILED\ntx3,2023-01-01T12:00:00Z,200.00,PENDING\n"
+[?2004l[?2004h>         code, data, err = self.run_csv(csv_data)
+[?2004l[?2004h>         self.assertEqual(code, 0)
+[?2004l[?2004h>         self.assertEqual(data, {"total_valid_amount": 100.5, "valid_count": 1, "failed_count": 1})
+[?2004l[?2004h> 
+[?2004l[?2004h> if __name__ == "__main__":
+[?2004l[?2004h>     unittest.main()
+[?2004l[?2004h> '
+[?2004lF
+======================================================================
+FAIL: test_basic (__main__.TestReconcile.test_basic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<string>", line 20, in test_basic
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 1 test in 0.024s
+
+FAILED (failures=1)
+[?2004hroot@b342e266537c:/app# cat << 'EOF' > /app/reconcile.py
+[?2004l[?2004h> import csv
+[?2004l[?2004h> import json
+[?2004l[?2004h> import sys
+[?2004l[?2004h> from decimal import Decimal
+[?2004l[?2004h> from datetime import datetime
+[?2004l[?2004h> 
+[?2004l[?2004h> def main():
+[?2004l[?2004h>     if len(sys.argv) != 2:
+[?2004l[?2004h>         print("Usage: python reconcile.py input.csv")
+[?2004l[?2004h>         return 1
+[?2004l[?2004h> 
+[?2004l[?2004h>     latest = {}
+[?2004l[?2004h>     with open(sys.argv[1], newline="") as f:
+[?2004l[?2004h>         for row in csv.DictReader(f):
+[?2004l[?2004h>             tx = row["tx_id"].strip()
+[?2004l[?2004h>             if not tx:
+[?2004l[?2004h>                 continue
+[?2004l[?2004h>             try:
+[?2004l[?2004h>                 dt = datetime.fromisoformat(row["timestamp"])
+[?2004l[?2004h>             except Exception:
+[?2004l[?2004h>                 continue
+[?2004l[?2004h>             
+[?2004l[?2004h>             if tx not in latest or dt >= latest[tx][0]:
+[?2004l[?2004h>                 latest[tx] = (dt, row)
+[?2004l[?2004h> 
+[?2004l[?2004h>     total = Decimal("0")
+[?2004l[?2004h>     valid = 0
+[?2004l[?2004h>     failed = 0
+[?2004l[?2004h> 
+[?2004l[?2004h>     for dt, row in latest.values():
+[?2004l[?2004h>         status = row["status"].strip().upper()
+[?2004l[?2004h>         if status == "VALID":
+[?2004l[?2004h>             total += Decimal(row["amount"])
+[?2004l[?2004h>             valid += 1
+[?2004l[?2004h>         elif status == "FAILED":
+[?2004l[?2004h>             failed += 1
+[?2004l[?2004h> 
+[?2004l[?2004h>     print(json.dumps({
+[?2004l[?2004h>         "total_valid_amount": float(total),
+[?2004l[?2004h>         "valid_count": valid,
+[?2004l[?2004h>         "failed_count": failed
+[?2004l[?2004h>     }))
+[?2004l[?2004h>     return 0
+[?2004l[?2004h> 
+[?2004l[?2004h> if __name__ == "__main__":
+[?2004l[?2004h>     sys.exit(main())
+[?2004l[?2004h> EOF
+[?2004l[?2004hroot@b342e266537c:/app# python3 -c '
+[?2004l[?2004h> import subprocess, json, tempfile, os, unittest
+[?2004l[?2004h> 
+[?2004l[?2004h> class TestReconcile(unittest.TestCase):
+[?2004l[?2004h>     def run_csv(self, csv_content):
+[?2004l[?2004h>         with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".csv") as tf:
+[?2004l[?2004h>             tf.write(csv_content)
+[?2004l[?2004h>             tf_name = tf.name
+[?2004l[?2004h>         try:
+[?2004l[?2004h>             res = subprocess.run(["python3", "/app/reconcile.py", tf_name], capture_output=True, text=True)
+[?2004l[?2004h>             if res.returncode != 0:
+[?2004l[?2004h>                 return res.returncode, res.stdout, res.stderr
+[?2004l[?2004h>             return res.returncode, json.loads(res.stdout), res.stderr
+[?2004l[?2004h>         finally:
+[?2004l[?2004h>             os.unlink(tf_name)
+[?2004l[?2004h> 
+[?2004l[?2004h>     def test_basic(self):
+[?2004l[?2004h>         csv_data = "tx_id,timestamp,amount,status\ntx1,2023-01-01T12:00:00Z,100.50,VALID\ntx2,2023-01-01T12:00:00Z,50.00,FAILED\ntx3,2023-01-01T12:00:00Z,200.00,PENDING\n"
+[?2004l[?2004h>         code, data, err = self.run_csv(csv_data)
+[?2004l[?2004h>         self.assertEqual(code, 0)
+[?2004l[?2004h>         self.assertEqual(data, {"total_valid_amount": 100.5, "valid_count": 1, "failed_count": 1})
+[?2004l[?2004h> 
+[?2004l[?2004h>     def test_duplicates_and_timezones(self):
+[?2004l[?2004h>         csv_data = "tx_id,timestamp,amount,status\ntx1,2023-01-01T12:00:00+00:00,10.00,VALID\ntx1,2023-01-01T13:30:00+01:00,20.00,VALID\ntx1,2023-01-01T11:00:00-02:00,30.00,VALID\n"
+[?2004l[?2004h>         code, data, err = self.run_csv(csv_data)
+[?2004l[?2004h>         self.assertEqual(code, 0)
+[?2004l[?2004h>         self.assertEqual(data, {"total_valid_amount": 30.0, "valid_count": 1, "failed_count": 0})
+[?2004l[?2004h> 
+[?2004l[?2004h>     def test_same_timestamp_last_occurrence(self):
+[?2004l[?2004h>         csv_data = "tx_id,timestamp,amount,status\ntx1,2023-01-01T12:00:00Z,10.00,VALID\ntx1,2023-01-01T12:00:00Z,40.00,VALID\n"
+[?2004l[?2004h>         code, data, err = self.run_csv(csv_data)
+[?2004l[?2004h>         self.assertEqual(code, 0)
+[?2004l[?2004h>         self.assertEqual(data, {"total_valid_amount": 40.0, "valid_count": 1, "failed_count": 0})
+[?2004l[?2004h> 
+[?2004l[?2004h>     def test_empty_csv(self):
+[?2004l[?2004h>         csv_data = "tx_id,timestamp,amount,status\n"
+[?2004l[?2004h>         code, data, err = self.run_csv(csv_data)
+[?2004l[?2004h>         self.assertEqual(code, 0)
+[?2004l[?2004h>         self.assertEqual(data, {"total_valid_amount": 0.0, "valid_count": 0, "failed_count": 0})
+[?2004l[?2004h> 
+[?2004l[?2004h> if __name__ == "__main__":
+[?2004l[?2004h>     unittest.main()
+[?2004l[?2004h> '
+[?2004l....
+----------------------------------------------------------------------
+Ran 4 tests in 0.067s
+
+OK
+[?2004hroot@b342e266537c:/app# rm -f /app/test_reconcile.py
+[?2004l[?2004hroot@b342e266537c:/app# 

@@ -1,0 +1,4 @@
+PASS: Bug 1 - CLI accepts one CSV argument
+PASS: Bug 2 - Status filtering
+PASS: Bug 3 - Latest duplicate by timezone-aware timestamp
+Result: 3/3 checks passed

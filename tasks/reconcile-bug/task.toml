@@ -1,0 +1,26 @@
+schema_version = "1.4"
+artifacts = ["/app/reconcile.py"]
+
+[task]
+name = "hp/reconcile-bug"
+version = "1.0.0"
+description = "Debug and fix transaction reconciliation mismatches"
+authors = []
+keywords = ["python", "debugging", "reconciliation"]
+
+[metadata]
+difficulty = "easy"
+category = "debugging"
+
+[verifier]
+timeout_sec = 120.0
+environment_mode = "separate"
+collect = []
+
+[agent]
+timeout_sec = 120.0
+
+[environment]
+build_timeout_sec = 600.0
+os = "linux"
+network_mode = "public"
